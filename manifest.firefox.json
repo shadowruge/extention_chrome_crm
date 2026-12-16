@@ -35,6 +35,7 @@
     "scripts": [
       "src/scripts/panel.js",
       "src/scripts/calendar.js",
+      "src/scripts/reminders.js",
       "src/scripts/background.js"
     ]
   },

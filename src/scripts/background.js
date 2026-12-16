@@ -15,6 +15,7 @@ let clientData = {};
 let quickReplies = [];
 let attendanceHistory = [];
 let calendarNotes = {};
+let clientReminders = {};
 let privacyConsentAccepted = false;
 let crmDataLoaded = false;
 let panelSide = 'right';
@@ -29,7 +30,7 @@ const storageReady = chrome.storage.local
   .catch(() => {});
 
 chrome.storage.onChanged.addListener(changes => {
-  if (changes.clientData || changes.quickReplies || changes.attendanceHistory || changes.calendarNotes) {
+  if (changes.clientData || changes.quickReplies || changes.attendanceHistory || changes.calendarNotes || changes.clientReminders) {
     crmDataLoaded = false;
   }
   if (changes.panelSide) {
@@ -39,16 +40,17 @@ chrome.storage.onChanged.addListener(changes => {
 });
 
 async function salvarNoStorage() {
-  await chrome.storage.local.set({ clientData, quickReplies, attendanceHistory, calendarNotes });
+  await chrome.storage.local.set({ clientData, quickReplies, attendanceHistory, calendarNotes, clientReminders });
 }
 
 async function carregarDadosCrm() {
   if (crmDataLoaded) return;
-  const result = await chrome.storage.local.get(['clientData', 'quickReplies', 'attendanceHistory', 'calendarNotes']);
+  const result = await chrome.storage.local.get(['clientData', 'quickReplies', 'attendanceHistory', 'calendarNotes', 'clientReminders']);
   clientData = result.clientData && typeof result.clientData === 'object' ? result.clientData : {};
   quickReplies = Array.isArray(result.quickReplies) ? result.quickReplies : [];
   attendanceHistory = Array.isArray(result.attendanceHistory) ? result.attendanceHistory : [];
   calendarNotes = CrmCalendar.normalizeNotes(result.calendarNotes);
+  clientReminders = CrmReminders.normalize(result.clientReminders);
   crmDataLoaded = true;
 }
 
@@ -74,6 +76,7 @@ async function handleMessage(message) {
     quickReplies = [];
     attendanceHistory = [];
     calendarNotes = {};
+    clientReminders = {};
     crmDataLoaded = true;
     privacyConsentAccepted = false;
     await chrome.storage.local.remove([
@@ -81,6 +84,7 @@ async function handleMessage(message) {
       'quickReplies',
       'attendanceHistory',
       'calendarNotes',
+      'clientReminders',
       'totalAtendimentos',
       'privacyConsentVersion'
     ]);
@@ -114,6 +118,7 @@ async function handleMessage(message) {
       quickReplies,
       attendanceHistory,
       calendarNotes,
+      clientReminders,
       totalAtendimentos: Object.values(clientData).reduce((sum, client) => sum + (Number.isInteger(client.atendimentos) ? client.atendimentos : 0), 0)
     };
   }
@@ -151,6 +156,7 @@ async function handleMessage(message) {
     if (id) {
       delete clientData[id];
       attendanceHistory = attendanceHistory.filter(entry => entry.clientId !== id);
+      delete clientReminders[id];
     }
     await salvarNoStorage();
     return { success: true };
@@ -282,6 +288,32 @@ async function handleMessage(message) {
     }
     await salvarNoStorage();
     return { success: true, calendarNotes };
+  }
+
+  if (message.action === 'saveClientReminder') {
+    const clientId = String(message.dados?.clientId || '');
+    if (!clientData[clientId]) return { success: false, error: 'Cliente nao encontrado' };
+    const result = CrmReminders.validate(message.dados || {});
+    if (!result.ok) return { success: false, error: result.error };
+    const existing = clientReminders[clientId];
+    const timestamp = new Date().toISOString();
+    clientReminders[clientId] = {
+      clientId,
+      data: result.dados.data,
+      hora: result.dados.hora,
+      observacao: result.dados.observacao,
+      criadoEm: existing?.criadoEm || timestamp,
+      atualizadoEm: timestamp
+    };
+    await salvarNoStorage();
+    return { success: true, reminder: clientReminders[clientId], clientReminders };
+  }
+
+  if (message.action === 'deleteClientReminder') {
+    const clientId = String(message.dados?.clientId || '');
+    delete clientReminders[clientId];
+    await salvarNoStorage();
+    return { success: true, clientReminders };
   }
 
   return { success: false, error: 'Acao desconhecida' };

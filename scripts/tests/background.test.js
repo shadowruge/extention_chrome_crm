@@ -164,6 +164,53 @@ test('persiste anotações e remove os dados ao revogar consentimento', async ()
   assert.equal((await restarted.send({ action: 'getData' })).success, false);
 });
 
+test('valida, persiste e remove retornos agendados por cliente', async () => {
+  const app = createBackground();
+  await app.send({ action: 'acceptPrivacyConsent' });
+  const client = await app.send({
+    action: 'saveClient',
+    dados: { nome: 'Cliente Retorno', telefone: '5511999999999', etiqueta: 'novo' }
+  });
+  const clientId = client.dados.id;
+
+  assert.equal((await app.send({
+    action: 'saveClientReminder',
+    dados: { clientId: 'inexistente', data: '2026-12-20' }
+  })).success, false);
+  assert.equal((await app.send({
+    action: 'saveClientReminder',
+    dados: { clientId, data: '2026-02-30' }
+  })).success, false);
+
+  const saved = await app.send({
+    action: 'saveClientReminder',
+    dados: { clientId, data: '2026-12-20', hora: '09:30', observacao: '  Retorno do orçamento  ' }
+  });
+  assert.equal(saved.success, true);
+  assert.equal(saved.reminder.observacao, 'Retorno do orçamento');
+  assert.equal((await app.send({ action: 'getData' })).clientReminders[clientId].hora, '09:30');
+
+  const restarted = createBackground(app.storage);
+  const restored = await restarted.send({ action: 'getData' });
+  assert.equal(restored.clientReminders[clientId].data, '2026-12-20');
+
+  assert.equal((await restarted.send({
+    action: 'deleteClientReminder',
+    dados: { clientId }
+  })).success, true);
+  assert.equal((await restarted.send({ action: 'getData' })).clientReminders[clientId], undefined);
+
+  await restarted.send({
+    action: 'saveClientReminder',
+    dados: { clientId, data: '2026-12-21' }
+  });
+  await restarted.send({ action: 'deleteClient', dados: { id: clientId } });
+  assert.equal((await restarted.send({ action: 'getData' })).clientReminders[clientId], undefined);
+
+  await restarted.send({ action: 'clearCrmData' });
+  assert.equal(restarted.storage.clientReminders, undefined);
+});
+
 test('salva a posição do painel e aplica o layout quando o navegador suporta', async () => {
   const app = createBackground();
   assert.equal((await app.send({ action: 'getPanelSide' })).side, 'right');

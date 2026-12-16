@@ -234,6 +234,10 @@ nav a.active {
   margin-bottom: 5px;
 }
 
+.crm-client-item {
+  flex-wrap: wrap;
+}
+
 .client-tag,
 .item-actions button,
 .client-delete {
@@ -504,6 +508,149 @@ nav a.active {
   color: white;
   font-size: 0.72rem;
   cursor: pointer;
+}
+
+.client-reminder {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.client-reminder-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.client-reminder-info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.client-reminder-label {
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.client-reminder-note {
+  color: #64748b;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.client-reminder.atrasado,
+.client-reminder.hoje,
+.client-reminder.editing {
+  margin-top: 0;
+  padding: 8px;
+  border-top: 0;
+  border-radius: 8px;
+}
+
+.client-reminder.atrasado {
+  background: #fef2f2;
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+
+.client-reminder.atrasado .client-reminder-label {
+  color: #b91c1c;
+}
+
+.client-reminder.hoje {
+  background: #fffbeb;
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+
+.client-reminder.hoje .client-reminder-label {
+  color: #92400e;
+}
+
+.client-reminder.editing {
+  background: #f8fafc;
+}
+
+.client-reminder.empty {
+  align-items: flex-start;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+
+.client-reminder-add {
+  border: 1px dashed #cbd5e1;
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: white;
+  color: #475569;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.client-reminder-add:hover {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.reminder-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.reminder-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #475569;
+  font-size: 0.7rem;
+}
+
+.reminder-note-field {
+  grid-column: 1 / -1;
+}
+
+.reminder-field input {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: white;
+  color: #0f172a;
+  font-size: 0.78rem;
+}
+
+.reminder-field input:focus-visible {
+  outline: 2px solid #16a34a;
+  outline-offset: 1px;
+}
+
+.item-actions .reminder-actions {
+  width: auto;
+}
+
+.item-actions .reminder-save {
+  background: #16a34a;
+  color: white;
+}
+
+.item-actions .reminder-cancel {
+  background: #e8eef4;
+  color: #334155;
+}
+
+.item-actions .reminder-done {
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 .report-note {

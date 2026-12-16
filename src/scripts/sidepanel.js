@@ -1,4 +1,4 @@
-let data = { clientData: {}, quickReplies: [], attendanceHistory: [], calendarNotes: {} };
+let data = { clientData: {}, quickReplies: [], attendanceHistory: [], calendarNotes: {}, clientReminders: {} };
 let editingReplyId = null;
 let hasPrivacyConsent = false;
 let panelSide = 'right';
@@ -6,6 +6,7 @@ let calendarYear = new Date().getFullYear();
 let calendarMonth = new Date().getMonth();
 let selectedDateKey = CrmCalendar.dateKey(new Date());
 let editingNoteId = null;
+let editingReminderId = null;
 const PRIVACY_CONSENT_VERSION = '1';
 
 function showPanelNotice(message) {
@@ -43,7 +44,8 @@ async function refreshData() {
     clientData: stored.clientData && typeof stored.clientData === 'object' ? stored.clientData : {},
     quickReplies: Array.isArray(stored.quickReplies) ? stored.quickReplies : [],
     attendanceHistory: Array.isArray(stored.attendanceHistory) ? stored.attendanceHistory : [],
-    calendarNotes: stored.calendarNotes && typeof stored.calendarNotes === 'object' ? stored.calendarNotes : {}
+    calendarNotes: stored.calendarNotes && typeof stored.calendarNotes === 'object' ? stored.calendarNotes : {},
+    clientReminders: CrmReminders.normalize(stored.clientReminders)
   };
   renderClients();
   renderReplies();
@@ -115,7 +117,7 @@ function renderClients() {
     deleteButton.setAttribute('aria-label', `Excluir ${name}`);
     deleteButton.textContent = 'Excluir';
     actions.append(openChatButton, deleteButton);
-    article.append(details, actions);
+    article.append(details, actions, buildReminderRow(client));
     return article;
   });
   clientesList.replaceChildren(...clientElements);
@@ -177,9 +179,183 @@ function renderClients() {
     button.addEventListener('click', async () => {
       const response = await send('deleteClient', { id: button.dataset.id });
       if (!response?.success) showPanelNotice(response?.error || 'Nao foi possivel excluir o cliente.');
+      if (editingReminderId === button.dataset.id) editingReminderId = null;
       await refreshData();
     });
   });
+
+  clientesList.querySelectorAll('.client-reminder-add, .reminder-edit').forEach(button => {
+    button.addEventListener('click', () => {
+      editingReminderId = button.dataset.id;
+      renderClients();
+      clientesList.querySelector('.reminder-date')?.focus();
+    });
+  });
+
+  clientesList.querySelectorAll('.reminder-cancel').forEach(button => {
+    button.addEventListener('click', () => {
+      editingReminderId = null;
+      renderClients();
+    });
+  });
+
+  clientesList.querySelectorAll('.reminder-save').forEach(button => {
+    button.addEventListener('click', async () => {
+      const article = button.closest('.crm-client-item');
+      const clientId = article?.dataset.id;
+      const dateInput = article?.querySelector('.reminder-date');
+      const timeInput = article?.querySelector('.reminder-time');
+      const noteInput = article?.querySelector('.reminder-note');
+      if (!clientId || !dateInput) return;
+      if (!dateInput.value) {
+        showPanelNotice('Escolha a data do retorno.');
+        dateInput.focus();
+        return;
+      }
+      const response = await send('saveClientReminder', {
+        clientId,
+        data: dateInput.value,
+        hora: timeInput?.value || '',
+        observacao: noteInput?.value || ''
+      });
+      if (!response?.success) {
+        showPanelNotice(response?.error || 'Nao foi possivel salvar o retorno.');
+        return;
+      }
+      editingReminderId = null;
+      await refreshData();
+      showPanelNotice('Retorno salvo.');
+    });
+  });
+
+  clientesList.querySelectorAll('.reminder-done').forEach(button => {
+    button.addEventListener('click', async () => {
+      const response = await send('deleteClientReminder', { clientId: button.dataset.id });
+      if (!response?.success) {
+        showPanelNotice(response?.error || 'Nao foi possivel concluir o retorno.');
+        return;
+      }
+      if (editingReminderId === button.dataset.id) editingReminderId = null;
+      await refreshData();
+      showPanelNotice('Retorno concluído.');
+    });
+  });
+}
+
+function buildReminderRow(client) {
+  const clientId = String(client.id || '');
+  const reminder = data.clientReminders[clientId];
+  const row = document.createElement('div');
+  row.className = 'client-reminder';
+
+  if (editingReminderId === clientId) {
+    row.classList.add('editing');
+    const fields = document.createElement('div');
+    fields.className = 'reminder-fields';
+
+    const buildField = (className, labelText, input) => {
+      const field = document.createElement('label');
+      field.className = className;
+      field.append(labelText, input);
+      return field;
+    };
+
+    const dateInput = document.createElement('input');
+    dateInput.type = 'date';
+    dateInput.className = 'reminder-date';
+    dateInput.value = reminder?.data || '';
+    dateInput.setAttribute('aria-label', `Data do retorno de ${client.nome}`);
+
+    const timeInput = document.createElement('input');
+    timeInput.type = 'time';
+    timeInput.className = 'reminder-time';
+    timeInput.value = reminder?.hora || '';
+    timeInput.setAttribute('aria-label', `Hora do retorno de ${client.nome}`);
+
+    const noteInput = document.createElement('input');
+    noteInput.type = 'text';
+    noteInput.className = 'reminder-note';
+    noteInput.maxLength = CrmReminders.MAX_OBSERVACAO_LENGTH;
+    noteInput.value = reminder?.observacao || '';
+    noteInput.placeholder = 'Ex.: Ligar para fechar o pedido';
+    noteInput.setAttribute('aria-label', `Observação do retorno de ${client.nome}`);
+
+    fields.append(
+      buildField('reminder-field', 'Data', dateInput),
+      buildField('reminder-field', 'Hora (opcional)', timeInput),
+      buildField('reminder-field reminder-note-field', 'Observação', noteInput)
+    );
+
+    const actions = document.createElement('div');
+    actions.className = 'item-actions';
+    for (const [className, label] of [
+      ['reminder-save', 'Salvar retorno'],
+      ['reminder-cancel', 'Cancelar']
+    ]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = className;
+      button.dataset.id = clientId;
+      button.textContent = label;
+      actions.append(button);
+    }
+
+    row.append(fields, actions);
+    return row;
+  }
+
+  if (!reminder) {
+    row.classList.add('empty');
+    const addButton = document.createElement('button');
+    addButton.type = 'button';
+    addButton.className = 'client-reminder-add';
+    addButton.dataset.id = clientId;
+    addButton.textContent = 'Agendar retorno';
+    row.append(addButton);
+    return row;
+  }
+
+  const status = CrmReminders.statusOf(reminder);
+  if (status) row.classList.add(status);
+
+  const line = document.createElement('div');
+  line.className = 'client-reminder-line';
+
+  const info = document.createElement('div');
+  info.className = 'client-reminder-info';
+  const label = document.createElement('span');
+  label.className = 'client-reminder-label';
+  const prefix = status === 'atrasado'
+    ? '⏰ Retorno atrasado — '
+    : status === 'hoje'
+      ? '📅 Retorno para hoje — '
+      : '🗓 Retorno agendado — ';
+  label.textContent = `${prefix}${CrmReminders.format(reminder)}`;
+  info.append(label);
+  if (reminder.observacao) {
+    const note = document.createElement('span');
+    note.className = 'client-reminder-note';
+    note.textContent = reminder.observacao;
+    info.append(note);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'item-actions reminder-actions';
+  for (const [className, buttonLabel] of [
+    ['reminder-edit', 'Editar'],
+    ['reminder-done', 'Concluir']
+  ]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.dataset.id = clientId;
+    button.textContent = buttonLabel;
+    actions.append(button);
+  }
+
+  line.append(info, actions);
+  row.append(line);
+  return row;
 }
 
 function renderReplies() {
@@ -267,6 +443,9 @@ function renderStats() {
   document.getElementById('mediaDiaria').textContent = report.mediaDiaria.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   document.getElementById('dashboardClientes').textContent = totalClientes;
   document.getElementById('dashboardRespostas').textContent = totalRespostas;
+  const retornos = CrmReminders.summary(data.clientReminders, new Date());
+  document.getElementById('retornosHoje').textContent = retornos.hoje;
+  document.getElementById('retornosAtrasados').textContent = retornos.atrasados;
   renderAttendanceCharts(report);
 }
 
@@ -472,7 +651,8 @@ document.getElementById('exportDataBtn').addEventListener('click', () => {
     clientData: data.clientData,
     quickReplies: data.quickReplies,
     attendanceHistory: data.attendanceHistory,
-    calendarNotes: data.calendarNotes
+    calendarNotes: data.calendarNotes,
+    clientReminders: data.clientReminders
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -485,7 +665,7 @@ document.getElementById('exportDataBtn').addEventListener('click', () => {
 });
 
 document.getElementById('deleteDataBtn').addEventListener('click', async () => {
-  const confirmed = window.confirm('Isso apagará clientes, respostas, anotações e indicadores deste perfil do navegador, além de revogar o consentimento. Deseja continuar?');
+  const confirmed = window.confirm('Isso apagará clientes, respostas, anotações, retornos e indicadores deste perfil do navegador, além de revogar o consentimento. Deseja continuar?');
   if (!confirmed) return;
   const response = await chrome.runtime.sendMessage({ action: 'clearCrmData' });
   if (!response?.success) {
@@ -493,8 +673,9 @@ document.getElementById('deleteDataBtn').addEventListener('click', async () => {
     return;
   }
   hasPrivacyConsent = false;
-  data = { clientData: {}, quickReplies: [], attendanceHistory: [], calendarNotes: {} };
+  data = { clientData: {}, quickReplies: [], attendanceHistory: [], calendarNotes: {}, clientReminders: {} };
   editingNoteId = null;
+  editingReminderId = null;
   document.getElementById('calendarNoteText').value = '';
   document.getElementById('calendarSaveNoteBtn').textContent = 'Salvar anotação';
   renderCalendar();
@@ -611,7 +792,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     updatePanelSideButton();
   }
   if (hasPrivacyConsent && (
-    changes.clientData || changes.quickReplies || changes.attendanceHistory || changes.calendarNotes
+    changes.clientData || changes.quickReplies || changes.attendanceHistory || changes.calendarNotes || changes.clientReminders
   )) {
     refreshData();
   }

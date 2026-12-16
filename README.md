@@ -50,7 +50,14 @@ extention_chrome_crm/
 - Anotações incluídas no backup JSON e apagadas com os demais dados
 - Etiquetas continuam apenas no cadastro e na lista de clientes
 
-### 4. Painel Lateral
+### 4. Lembretes de Retorno por Cliente
+- Retorno agendado por cliente com data, hora opcional e observação curta
+- Retornos exibidos na lista de clientes, com destaque visual para os atrasados e os de hoje
+- Resumo no dashboard: quantos retornos são para hoje e quantos estão atrasados
+- Criação, edição e conclusão do retorno direto no cadastro do cliente
+- Retornos incluídos no backup JSON e apagados junto com os demais dados
+
+### 5. Painel Lateral
 - Acessível via ícone da extensão ou atalho (Ctrl+Shift+Y / Cmd+Shift+Y)
 - Navegação entre seções (Dashboard, Clientes, Respostas, Calendário, Relatórios)
 - Botão no cabeçalho para alternar a posição da barra lateral no Chrome; no Firefox a posição é definida pelo navegador
@@ -72,7 +79,7 @@ O arquivo para enviar à Mozilla será `dist/whatsapp-crm-firefox.zip`. A pasta 
 
 Para testar no Firefox, abra `about:debugging#/runtime/this-firefox`, clique em **Load Temporary Add-on...** e selecione `dist/firefox/manifest.json`. Para publicar, carregue o ZIP no [AMO Developer Hub](https://addons.mozilla.org/developers/). A validação automática e a revisão da Mozilla ainda são necessárias; gerar o ZIP não publica o complemento.
 
-### 5. Integração com WhatsApp Web
+### 6. Integração com WhatsApp Web
 - Abre uma conversa existente pelo telefone cadastrado no CRM
 - Insere respostas rápidas no campo de mensagem para revisão e envio manual
 
@@ -85,7 +92,7 @@ Para testar no Firefox, abra `about:debugging#/runtime/this-firefox`, clique em 
 5. **Relatórios Avançados** - Métricas e gráficos adicionais de produtividade
 
 ## 🔒 Privacidade e segurança
-- Dados de clientes, respostas e anotações do calendário ficam no armazenamento local do navegador; o MVP não usa Supabase nem envia esses dados a um servidor.
+- Dados de clientes, respostas, anotações do calendário e retornos agendados ficam no armazenamento local do navegador; o MVP não usa Supabase nem envia esses dados a um servidor.
 - A extensão pede consentimento no primeiro uso e permite exportar ou apagar os dados.
 - O armazenamento local não é criptografado por senha da extensão; proteja o dispositivo e o perfil do Chrome.
 - A página de privacidade da extensão está em `src/pages/privacy.html`; a versão Markdown está em [PRIVACY.md](./PRIVACY.md) e pode ser publicada em uma URL pública para a listagem da loja.

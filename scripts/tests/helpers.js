@@ -54,6 +54,7 @@ function createBackground(initialStorage = {}, options = {}) {
   const panelScript = firefox ? 'src/scripts/panel-firefox.js' : 'src/scripts/panel.js';
   vm.runInContext(fs.readFileSync(path.join(root, panelScript), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(root, 'src/scripts/calendar.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(root, 'src/scripts/reminders.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(root, 'src/scripts/background.js'), 'utf8'), context);
 
   return {

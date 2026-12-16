@@ -24,8 +24,8 @@ if (manifest.background.service_worker !== 'src/scripts/background-worker.js') {
   throw new Error('O service worker Chrome deve carregar o adaptador de painel compartilhado');
 }
 const workerSource = fs.readFileSync(path.join(root, manifest.background.service_worker), 'utf8');
-if (!workerSource.includes("importScripts('panel.js', 'calendar.js', 'background.js')")) {
-  throw new Error('O service worker Chrome deve carregar painel, calendário e background');
+if (!workerSource.includes("importScripts('panel.js', 'calendar.js', 'reminders.js', 'background.js')")) {
+  throw new Error('O service worker Chrome deve carregar painel, calendário, retornos e background');
 }
 if (manifest.action?.default_popup && manifest.side_panel?.openPanelOnActionClick) {
   throw new Error('Chrome nao pode declarar popup e openPanelOnActionClick ao mesmo tempo');
@@ -44,6 +44,9 @@ if (firefoxManifest.background?.service_worker || !firefoxManifest.background?.s
 if (!firefoxManifest.background.scripts.includes('src/scripts/calendar.js')) {
   throw new Error('Manifest Firefox deve carregar a biblioteca de calendário');
 }
+if (!firefoxManifest.background.scripts.includes('src/scripts/reminders.js')) {
+  throw new Error('Manifest Firefox deve carregar a biblioteca de retornos');
+}
 if (!firefoxManifest.host_permissions?.includes('https://web.whatsapp.com/*')) {
   throw new Error('Manifest Firefox nao declara acesso ao WhatsApp Web');
 }
@@ -60,6 +63,7 @@ const requiredFiles = [
   manifest.side_panel.default_path,
   'src/scripts/background.js',
   'src/scripts/calendar.js',
+  'src/scripts/reminders.js',
   'src/scripts/panel.js',
   'src/scripts/panel-firefox.js',
   ...firefoxManifest.background.scripts,

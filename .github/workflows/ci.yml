@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  release:
+    name: Publica release
+    # Só roda em tag v* (ex.: v1.0.2) e só depois dos testes passarem.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Gera os pacotes
+        run: |
+          npm run package:chrome
+          npm run package:firefox
+      - name: Cria a release com os anexos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/whatsapp-crm-chrome.zip \
+            dist/whatsapp-crm-firefox.zip \
+            --verify-tag \
+            --title "WhatsApp CRM ${GITHUB_REF_NAME#v}" \
+            --generate-notes

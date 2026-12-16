@@ -25,7 +25,9 @@ const files = [
   'src/scripts/panel-firefox.js',
   'src/scripts/pix.js',
   'src/scripts/popup.js',
-  'src/scripts/sidepanel.js'
+  'src/scripts/reminders.js',
+  'src/scripts/sidepanel.js',
+  'src/scripts/variables.js'
 ];
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));

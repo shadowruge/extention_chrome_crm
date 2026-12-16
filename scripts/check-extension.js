@@ -101,6 +101,32 @@ for (const file of [
   }
 }
 
+// Todo arquivo usado pelo painel, pelo popup e pelo background do Firefox
+// precisa estar na lista de copia do scripts/package-firefox.js, senao o
+// pacote enviado a Mozilla fica sem os scripts novos.
+const packageSource = fs.readFileSync(path.join(root, 'scripts/package-firefox.js'), 'utf8');
+const firefoxPackageFiles = new Set([
+  ...firefoxManifest.background.scripts,
+  ...firefoxManifest.content_scripts.flatMap(script => [...(script.js || []), ...(script.css || [])]),
+  firefoxManifest.action.default_popup,
+  firefoxManifest.sidebar_action.default_panel,
+  ...Object.values(firefoxManifest.icons)
+]);
+for (const file of ['src/pages/popup.html', 'src/pages/sidepanel.html', 'src/pages/privacy.html']) {
+  const html = fs.readFileSync(path.join(root, file), 'utf8');
+  for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    const ref = match[1];
+    if (!/^(?:https?:|mailto:|#)/i.test(ref)) {
+      firefoxPackageFiles.add(path.relative(root, path.resolve(path.dirname(path.join(root, file)), ref)));
+    }
+  }
+}
+for (const file of firefoxPackageFiles) {
+  if (!packageSource.includes(`'${file}'`)) {
+    throw new Error(`scripts/package-firefox.js deve copiar ${file} para o pacote Firefox`);
+  }
+}
+
 for (const [dimension, file] of Object.entries(manifest.icons)) {
   const image = fs.readFileSync(path.join(root, file));
   const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);

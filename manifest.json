@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WhatsApp CRM Extension",
   "description": "Extensão para Google Chrome integrada ao WhatsApp Web com recursos de CRM e produtividade",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "permissions": [
     "storage",
     "sidePanel"

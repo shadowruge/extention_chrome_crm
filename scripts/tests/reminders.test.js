@@ -63,3 +63,26 @@ test('descarta retornos invalidos e limita a observacao na leitura do storage', 
   assert.equal(reminders.longa.observacao.length, CrmReminders.MAX_OBSERVACAO_LENGTH);
   assert.deepEqual(CrmReminders.normalize(null), {});
 });
+
+test('detecta aniversarios recorrentes e valida lembretes de promocao', () => {
+  const hoje = new Date(2026, 11, 20, 12, 0);
+  assert.equal(CrmReminders.isBirthdayToday('1990-12-20', hoje), true);
+  assert.equal(CrmReminders.isBirthdayToday('1990-12-21', hoje), false);
+  assert.equal(CrmReminders.isBirthdayToday('1990-02-30', hoje), false);
+
+  assert.deepEqual(CrmReminders.validatePromotion({
+    titulo: '  Oferta especial  ',
+    data: '2026-12-20',
+    observacao: '  Divulgar aos clientes  '
+  }), {
+    ok: true,
+    dados: { titulo: 'Oferta especial', data: '2026-12-20', observacao: 'Divulgar aos clientes' }
+  });
+  assert.equal(CrmReminders.validatePromotion({ titulo: 'Oferta', data: '2026-02-30' }).ok, false);
+  assert.equal(CrmReminders.validatePromotion({ titulo: '  ', data: '2026-12-20' }).ok, false);
+  assert.equal(CrmReminders.validatePromotion({ titulo: 'Oferta', data: '2000-01-01' }).ok, false);
+  assert.deepEqual(CrmReminders.normalizePromotions([
+    { id: 'valid', titulo: 'Oferta', data: '2026-12-20' },
+    { id: 'invalid', titulo: 'Oferta', data: '2026-02-30' }
+  ]).map(item => item.id), ['valid']);
+});

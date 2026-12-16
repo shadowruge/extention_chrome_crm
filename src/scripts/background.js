@@ -16,6 +16,7 @@ let quickReplies = [];
 let attendanceHistory = [];
 let calendarNotes = {};
 let clientReminders = {};
+let promotionReminders = [];
 let privacyConsentAccepted = false;
 let crmDataLoaded = false;
 let panelSide = 'right';
@@ -30,7 +31,7 @@ const storageReady = chrome.storage.local
   .catch(() => {});
 
 chrome.storage.onChanged.addListener(changes => {
-  if (changes.clientData || changes.quickReplies || changes.attendanceHistory || changes.calendarNotes || changes.clientReminders) {
+  if (changes.clientData || changes.quickReplies || changes.attendanceHistory || changes.calendarNotes || changes.clientReminders || changes.promotionReminders) {
     crmDataLoaded = false;
   }
   if (changes.panelSide) {
@@ -40,18 +41,96 @@ chrome.storage.onChanged.addListener(changes => {
 });
 
 async function salvarNoStorage() {
-  await chrome.storage.local.set({ clientData, quickReplies, attendanceHistory, calendarNotes, clientReminders });
+  await chrome.storage.local.set({ clientData, quickReplies, attendanceHistory, calendarNotes, clientReminders, promotionReminders });
 }
 
 async function carregarDadosCrm() {
   if (crmDataLoaded) return;
-  const result = await chrome.storage.local.get(['clientData', 'quickReplies', 'attendanceHistory', 'calendarNotes', 'clientReminders']);
+  const result = await chrome.storage.local.get(['clientData', 'quickReplies', 'attendanceHistory', 'calendarNotes', 'clientReminders', 'promotionReminders']);
   clientData = result.clientData && typeof result.clientData === 'object' ? result.clientData : {};
   quickReplies = Array.isArray(result.quickReplies) ? result.quickReplies : [];
   attendanceHistory = Array.isArray(result.attendanceHistory) ? result.attendanceHistory : [];
   calendarNotes = CrmCalendar.normalizeNotes(result.calendarNotes);
   clientReminders = CrmReminders.normalize(result.clientReminders);
+  promotionReminders = CrmReminders.normalizePromotions(result.promotionReminders);
   crmDataLoaded = true;
+}
+
+function scheduleNotificationCheck() {
+  if (!chrome.alarms?.create) return;
+  const nextCheck = new Date();
+  nextCheck.setHours(9, 0, 0, 0);
+  if (nextCheck.getTime() <= Date.now()) nextCheck.setDate(nextCheck.getDate() + 1);
+  chrome.alarms.create('crm-notification-check', { when: nextCheck.getTime() });
+}
+
+async function checkScheduledNotifications() {
+  if (!privacyConsentAccepted || !chrome.notifications?.create) return;
+  await carregarDadosCrm();
+
+  const today = CrmReminders.dateKey(new Date());
+  const result = await chrome.storage.local.get('notificationHistory');
+  const notificationHistory = result.notificationHistory && typeof result.notificationHistory === 'object'
+    ? result.notificationHistory
+    : {};
+  const notifications = [];
+
+  for (const client of Object.values(clientData)) {
+    if (!client.id || !CrmReminders.isBirthdayToday(client.aniversario)) continue;
+    const key = `birthday:${client.id}:${today}`;
+    if (notificationHistory[key]) continue;
+    notifications.push({
+      key,
+      title: 'Aniversário de cliente',
+      message: `Hoje é aniversário de ${client.nome}.`
+    });
+  }
+
+  for (const promotion of promotionReminders) {
+    if (promotion.data !== today) continue;
+    const key = `promotion:${promotion.id}:${today}`;
+    if (notificationHistory[key]) continue;
+    notifications.push({
+      key,
+      title: `Promoção: ${promotion.titulo}`,
+      message: promotion.observacao || 'Lembrete para divulgar sua promoção hoje.'
+    });
+  }
+
+  for (const notification of notifications) {
+    await chrome.notifications.create(notification.key, {
+      type: 'basic',
+      iconUrl: 'assets/icon48.png',
+      title: notification.title,
+      message: notification.message
+    });
+    notificationHistory[notification.key] = today;
+  }
+
+  for (const [key, notifiedDate] of Object.entries(notificationHistory)) {
+    if (typeof notifiedDate !== 'string' || notifiedDate < today) delete notificationHistory[key];
+  }
+  if (notifications.length || Object.keys(notificationHistory).length !== Object.keys(result.notificationHistory || {}).length) {
+    await chrome.storage.local.set({ notificationHistory });
+  }
+}
+
+let notificationCheckQueue = Promise.resolve();
+function queueNotificationCheck() {
+  notificationCheckQueue = notificationCheckQueue
+    .then(checkScheduledNotifications)
+    .catch(error => console.error('Nao foi possivel verificar notificacoes do CRM:', error));
+  return notificationCheckQueue;
+}
+
+if (chrome.alarms?.onAlarm?.addListener) {
+  chrome.alarms.onAlarm.addListener(alarm => {
+    if (alarm.name !== 'crm-notification-check') return;
+    return queueNotificationCheck().then(scheduleNotificationCheck);
+  });
+  storageReady.then(() => {
+    queueNotificationCheck().then(scheduleNotificationCheck);
+  }).catch(error => console.error('Nao foi possivel iniciar as notificacoes do CRM:', error));
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -77,6 +156,7 @@ async function handleMessage(message) {
     attendanceHistory = [];
     calendarNotes = {};
     clientReminders = {};
+    promotionReminders = [];
     crmDataLoaded = true;
     privacyConsentAccepted = false;
     await chrome.storage.local.remove([
@@ -85,6 +165,8 @@ async function handleMessage(message) {
       'attendanceHistory',
       'calendarNotes',
       'clientReminders',
+      'promotionReminders',
+      'notificationHistory',
       'totalAtendimentos',
       'privacyConsentVersion'
     ]);
@@ -119,6 +201,7 @@ async function handleMessage(message) {
       attendanceHistory,
       calendarNotes,
       clientReminders,
+      promotionReminders,
       totalAtendimentos: Object.values(clientData).reduce((sum, client) => sum + (Number.isInteger(client.atendimentos) ? client.atendimentos : 0), 0)
     };
   }
@@ -139,6 +222,20 @@ async function handleMessage(message) {
     clientData[id] = { id, nome, telefone, etiqueta, criadoEm: new Date().toISOString() };
     await salvarNoStorage();
     return { success: true, dados: clientData[id] };
+  }
+
+  if (message.action === 'saveClientBirthday') {
+    const clientId = String(message.dados?.clientId || '');
+    const birthday = String(message.dados?.aniversario || '');
+    if (!clientData[clientId]) return { success: false, error: 'Cliente nao encontrado' };
+    if (birthday && !CrmReminders.isValidDateKey(birthday)) {
+      return { success: false, error: 'Data de aniversário invalida' };
+    }
+    if (birthday) clientData[clientId].aniversario = birthday;
+    else delete clientData[clientId].aniversario;
+    await salvarNoStorage();
+    await queueNotificationCheck();
+    return { success: true, client: clientData[clientId] };
   }
 
   if (message.action === 'updateClientTag') {
@@ -309,6 +406,26 @@ async function handleMessage(message) {
     return { success: true, reminder: clientReminders[clientId], clientReminders };
   }
 
+  if (message.action === 'savePromotionReminder') {
+    const result = CrmReminders.validatePromotion(message.dados || {});
+    if (!result.ok) return { success: false, error: result.error };
+    const promotion = {
+      id: `${Date.now()}-${crypto.randomUUID()}`,
+      ...result.dados,
+      criadoEm: new Date().toISOString()
+    };
+    promotionReminders.push(promotion);
+    await salvarNoStorage();
+    await queueNotificationCheck();
+    return { success: true, promotion, promotionReminders };
+  }
+
+  if (message.action === 'deletePromotionReminder') {
+    promotionReminders = promotionReminders.filter(promotion => promotion.id !== message.dados?.id);
+    await salvarNoStorage();
+    return { success: true, promotionReminders };
+  }
+
   if (message.action === 'deleteClientReminder') {
     const clientId = String(message.dados?.clientId || '');
     delete clientReminders[clientId];
@@ -316,5 +433,11 @@ async function handleMessage(message) {
     return { success: true, clientReminders };
   }
 
-  return { success: false, error: 'Acao desconhecida' };
+  const action = String(message?.action || '');
+  return {
+    success: false,
+    error: action
+      ? `Acao desconhecida: ${action}. Recarregue a extensão para carregar a versão atual.`
+      : 'Acao desconhecida. Recarregue a extensão para carregar a versão atual.'
+  };
 }

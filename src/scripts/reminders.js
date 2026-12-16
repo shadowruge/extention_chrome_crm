@@ -1,5 +1,7 @@
 (function exposeReminders(global) {
   const MAX_OBSERVACAO_LENGTH = 200;
+  const MAX_PROMOTION_TITLE_LENGTH = 100;
+  const MAX_PROMOTION_NOTE_LENGTH = 500;
 
   function dateKey(date) {
     const value = new Date(date);
@@ -22,6 +24,40 @@
     if (typeof hora !== 'string' || !/^\d{2}:\d{2}$/.test(hora)) return false;
     const [hours, minutes] = hora.split(':').map(Number);
     return hours <= 23 && minutes <= 59;
+  }
+
+  function isBirthdayToday(birthday, now = new Date()) {
+    if (!isValidDateKey(birthday)) return false;
+    const [, month, day] = birthday.split('-');
+    return month === String(now.getMonth() + 1).padStart(2, '0')
+      && day === String(now.getDate()).padStart(2, '0');
+  }
+
+  function validatePromotion(dados) {
+    const titulo = String(dados?.titulo || '').trim();
+    if (!titulo) return { ok: false, error: 'Informe o nome da promoção' };
+    if (titulo.length > MAX_PROMOTION_TITLE_LENGTH) {
+      return { ok: false, error: `O nome da promoção deve ter no maximo ${MAX_PROMOTION_TITLE_LENGTH} caracteres` };
+    }
+    const data = String(dados?.data || '');
+    if (!isValidDateKey(data)) return { ok: false, error: 'Data da promoção invalida' };
+    if (data < dateKey(new Date())) return { ok: false, error: 'A data da promoção deve ser hoje ou futura' };
+    const observacao = String(dados?.observacao || '').trim().slice(0, MAX_PROMOTION_NOTE_LENGTH);
+    return { ok: true, dados: { titulo, data, observacao } };
+  }
+
+  function normalizePromotions(value) {
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter(entry => entry && typeof entry === 'object' && entry.id && isValidDateKey(entry.data))
+      .map(entry => ({
+        id: String(entry.id),
+        titulo: String(entry.titulo || '').trim().slice(0, MAX_PROMOTION_TITLE_LENGTH),
+        data: entry.data,
+        observacao: String(entry.observacao || '').trim().slice(0, MAX_PROMOTION_NOTE_LENGTH),
+        criadoEm: typeof entry.criadoEm === 'string' ? entry.criadoEm : new Date(0).toISOString()
+      }))
+      .filter(entry => entry.titulo);
   }
 
   function validate(dados) {
@@ -79,10 +115,15 @@
 
   const api = Object.freeze({
     MAX_OBSERVACAO_LENGTH,
+    MAX_PROMOTION_TITLE_LENGTH,
+    MAX_PROMOTION_NOTE_LENGTH,
     dateKey,
     isValidDateKey,
     isValidHora,
+    isBirthdayToday,
     validate,
+    validatePromotion,
+    normalizePromotions,
     normalize,
     statusOf,
     summary,

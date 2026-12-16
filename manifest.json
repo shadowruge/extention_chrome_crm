@@ -5,7 +5,9 @@
   "version": "1.0.3",
   "permissions": [
     "storage",
-    "sidePanel"
+    "sidePanel",
+    "alarms",
+    "notifications"
   ],
   "commands": {
     "open_side_panel": {

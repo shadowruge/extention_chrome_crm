@@ -59,9 +59,15 @@ extention_chrome_crm/
 - Criação, edição e conclusão do retorno direto no cadastro do cliente
 - Retornos incluídos no backup JSON e apagados junto com os demais dados
 
-### 5. Painel Lateral
+### 5. Aniversários e promoções
+- Cadastro e edição da data de aniversário de cada cliente, com aviso anual no dia
+- Lembretes de promoção com título, data e observação, com notificação local na data escolhida
+- Os avisos usam as notificações do navegador e não enviam mensagens pelo WhatsApp
+- Aniversários e promoções são armazenados localmente e incluídos no backup
+
+### 6. Painel Lateral
 - Acessível via ícone da extensão ou atalho (Ctrl+Shift+Y / Cmd+Shift+Y)
-- Navegação entre seções (Dashboard, Clientes, Respostas, Calendário, Relatórios)
+- Navegação entre seções (Dashboard, Clientes, Promoções, Respostas, Calendário, Relatórios)
 - Botão no cabeçalho para alternar a posição da barra lateral no Chrome; no Firefox a posição é definida pelo navegador
 - Interface responsiva para WhatsApp Web
 - Relatórios com atendimentos iniciados por cliente e frequência diária dos últimos sete dias
@@ -81,7 +87,7 @@ O arquivo para enviar à Mozilla será `dist/whatsapp-crm-firefox.zip`. A pasta 
 
 Para testar no Firefox, abra `about:debugging#/runtime/this-firefox`, clique em **Load Temporary Add-on...** e selecione `dist/firefox/manifest.json`. Para publicar, carregue o ZIP no [AMO Developer Hub](https://addons.mozilla.org/developers/). A validação automática e a revisão da Mozilla ainda são necessárias; gerar o ZIP não publica o complemento.
 
-### 6. Integração com WhatsApp Web
+### 7. Integração com WhatsApp Web
 - Abre uma conversa existente pelo telefone cadastrado no CRM
 - Insere respostas rápidas no campo de mensagem para revisão e envio manual
 - O cliente aberto pelo CRM fica em foco e é usado para preencher `{nome}` nas respostas rápidas
@@ -95,7 +101,7 @@ Para testar no Firefox, abra `about:debugging#/runtime/this-firefox`, clique em 
 5. **Relatórios Avançados** - Métricas e gráficos adicionais de produtividade
 
 ## 🔒 Privacidade e segurança
-- Dados de clientes, respostas, anotações do calendário e retornos agendados ficam no armazenamento local do navegador; o MVP não usa Supabase nem envia esses dados a um servidor.
+- Dados de clientes (incluindo aniversários), respostas, anotações do calendário, retornos e promoções ficam no armazenamento local do navegador; os avisos do navegador não enviam mensagens aos clientes.
 - A extensão pede consentimento no primeiro uso e permite exportar ou apagar os dados.
 - O armazenamento local não é criptografado por senha da extensão; proteja o dispositivo e o perfil do Chrome.
 - A página de privacidade da extensão está em `src/pages/privacy.html`; a versão Markdown está em [PRIVACY.md](./PRIVACY.md) e pode ser publicada em uma URL pública para a listagem da loja.
@@ -116,7 +122,9 @@ Execute `npm run package:firefox` para gerar o pacote de distribuição da Mozil
 3. Clique em "Carregar extensão não compactada"
 4. Selecione a pasta `/home/izaias/Modelos/extention_chrome_crm`
 5. Clique no ícone da extensão para abrir o popup
-6. Clique em **Abrir painel CRM** no popup (ou use `Ctrl+Shift.Y` / `Cmd+Shift+Y`)
+6. Clique em **Abrir painel CRM** no popup (ou use `Ctrl+Shift+Y` / `Cmd+Shift+Y`)
+
+Após atualizar os arquivos, clique em **Recarregar** na página `chrome://extensions/`. Se o painel mostrar “ação desconhecida” ao salvar um retorno, recarregue a extensão e reabra o painel para carregar o background atualizado.
 
 ## 🌐 Publicação no Chrome
 Para a Chrome Web Store, prepare um pacote com o manifesto Chrome (sem chave privada), envie pelo Chrome Web Store Developer Dashboard e complete a ficha da loja e as declarações de privacidade. Consulte a documentação oficial antes do envio.

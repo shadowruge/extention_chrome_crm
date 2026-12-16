@@ -20,6 +20,7 @@
       <ul>
         <li><a href="#" class="active" data-section="dashboard">Dashboard</a></li>
         <li><a href="#" data-section="clientes">Clientes</a></li>
+        <li><a href="#" data-section="promocoes">Promoções</a></li>
         <li><a href="#" data-section="respostas">Respostas Rápidas</a></li>
         <li><a href="#" data-section="calendario">Calendário</a></li>
         <li><a href="#" data-section="relatorios">Relatórios</a></li>
@@ -96,6 +97,29 @@
           <button id="salvarRespostaBtn" class="btn-primary">Salvar Resposta</button>
           <div id="respostasList" class="list-empty">
             <p>Nenhuma resposta salva ainda</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="promocoes" class="section">
+        <div class="form-section">
+          <h3>🏷️ Lembretes de promoções</h3>
+          <p class="report-note">Receba uma notificação local às 9h da data escolhida (ou imediatamente se agendar para hoje). O CRM não envia mensagens aos clientes.</p>
+          <div class="form-group">
+            <label for="promotionTitle">Nome da promoção</label>
+            <input type="text" id="promotionTitle" maxlength="100" placeholder="Ex.: Desconto de verão">
+          </div>
+          <div class="form-group">
+            <label for="promotionDate">Data do lembrete</label>
+            <input type="date" id="promotionDate">
+          </div>
+          <div class="form-group">
+            <label for="promotionNote">Observação (opcional)</label>
+            <textarea id="promotionNote" maxlength="500" rows="2" placeholder="Ex.: Divulgar a oferta para clientes ativos"></textarea>
+          </div>
+          <button id="savePromotionBtn" class="btn-primary" type="button">Salvar lembrete</button>
+          <div id="promotionsList" class="list-empty">
+            <p>Nenhuma promoção agendada</p>
           </div>
         </div>
       </section>
@@ -188,7 +212,7 @@
   <div id="privacyConsent" class="privacy-consent" hidden>
     <section class="privacy-dialog" role="dialog" aria-modal="true" aria-labelledby="privacyConsentTitle">
       <h2 id="privacyConsentTitle">Seus dados e sua privacidade</h2>
-      <p>O CRM guarda localmente neste perfil do navegador os nomes e telefones que você cadastrar, suas etiquetas, respostas rápidas, anotações do calendário, retornos agendados e registros de conversas abertas pelo CRM. Nada disso é enviado à InfoDevBrasil. O armazenamento não tem uma senha ou criptografia própria da extensão.</p>
+      <p>O CRM guarda localmente neste perfil do navegador os nomes, telefones e aniversários dos clientes, etiquetas, respostas rápidas, anotações do calendário, retornos e promoções agendados e registros de conversas abertas pelo CRM. As notificações são avisos locais; nenhuma mensagem é enviada aos clientes. Nada disso é enviado à InfoDevBrasil. O armazenamento não tem uma senha ou criptografia própria da extensão.</p>
       <p>Ao abrir uma conversa, o número escolhido é usado no endereço do WhatsApp Web. Ao inserir uma resposta, o texto atual do campo é lido localmente para evitar repetição e a resposta é colocada no campo para você revisar e enviar manualmente.</p>
       <p>Você pode exportar ou apagar os dados a qualquer momento em <strong>Privacidade</strong>.</p>
       <a href="privacy.html" target="_blank" rel="noreferrer">Ler aviso de privacidade completo</a>

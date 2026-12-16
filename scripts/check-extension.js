@@ -20,6 +20,9 @@ if (manifest.permissions.includes('tabs')) {
 if (!manifest.host_permissions?.includes('https://web.whatsapp.com/*')) {
   throw new Error('Permissao de host do WhatsApp Web nao declarada');
 }
+if (!['alarms', 'notifications'].every(permission => manifest.permissions.includes(permission))) {
+  throw new Error('Manifest Chrome deve declarar as permissões de alarmes e notificações');
+}
 if (manifest.background.service_worker !== 'src/scripts/background-worker.js') {
   throw new Error('O service worker Chrome deve carregar o adaptador de painel compartilhado');
 }
@@ -46,6 +49,9 @@ if (!firefoxManifest.background.scripts.includes('src/scripts/calendar.js')) {
 }
 if (!firefoxManifest.background.scripts.includes('src/scripts/reminders.js')) {
   throw new Error('Manifest Firefox deve carregar a biblioteca de retornos');
+}
+if (!['alarms', 'notifications'].every(permission => firefoxManifest.permissions.includes(permission))) {
+  throw new Error('Manifest Firefox deve declarar as permissões de alarmes e notificações');
 }
 if (!firefoxManifest.host_permissions?.includes('https://web.whatsapp.com/*')) {
   throw new Error('Manifest Firefox nao declara acesso ao WhatsApp Web');

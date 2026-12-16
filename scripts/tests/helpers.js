@@ -10,12 +10,25 @@ function createBackground(initialStorage = {}, options = {}) {
   const storage = structuredClone(initialStorage);
   const reads = [];
   const storageListeners = [];
+  const notifications = [];
+  const alarms = {};
   let messageListener;
   let commandListener;
+  let alarmListener;
   let sidePanelOpens = 0;
   let sidebarOpens = 0;
   const chrome = {
     commands: { onCommand: { addListener(listener) { commandListener = listener; } } },
+    alarms: {
+      create(name, info) { alarms[name] = info; },
+      onAlarm: { addListener(listener) { alarmListener = listener; } }
+    },
+    notifications: {
+      async create(id, options) {
+        notifications.push({ id, ...structuredClone(options) });
+        return id;
+      }
+    },
     storage: {
       local: {
         async get(keys) {
@@ -61,10 +74,13 @@ function createBackground(initialStorage = {}, options = {}) {
     storage,
     reads,
     chrome,
+    notifications,
+    alarms,
     storageListeners,
     get sidePanelOpens() { return sidePanelOpens; },
     get sidebarOpens() { return sidebarOpens; },
     triggerCommand(name, tab) { commandListener(name, tab); },
+    async triggerAlarm(name) { return alarmListener({ name }); },
     async send(message) {
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error(`Timeout: ${message.action}`)), 1500);

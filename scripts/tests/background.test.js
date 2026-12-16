@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createBackground } = require('./helpers');
+const CrmReminders = require('../../src/scripts/reminders.js');
 
 test('exige consentimento e nao carrega dados do CRM antes dele', async () => {
   const app = createBackground({
@@ -209,6 +210,53 @@ test('valida, persiste e remove retornos agendados por cliente', async () => {
 
   await restarted.send({ action: 'clearCrmData' });
   assert.equal(restarted.storage.clientReminders, undefined);
+});
+
+test('salva aniversarios e notificacoes de promocao sem enviar mensagens ao cliente', async () => {
+  const app = createBackground();
+  await app.send({ action: 'acceptPrivacyConsent' });
+  const client = await app.send({
+    action: 'saveClient',
+    dados: { nome: 'Cliente Aniversariante', telefone: '', etiqueta: 'cliente' }
+  });
+  const hoje = new Date();
+  const aniversarioHoje = `${hoje.getFullYear() - 30}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+
+  assert.equal((await app.send({
+    action: 'saveClientBirthday',
+    dados: { clientId: client.dados.id, aniversario: '2026-02-30' }
+  })).success, false);
+  assert.equal((await app.send({
+    action: 'saveClientBirthday',
+    dados: { clientId: client.dados.id, aniversario: aniversarioHoje }
+  })).success, true);
+  assert.equal(app.notifications.length, 1);
+  assert.match(app.notifications[0].title, /aniversário/i);
+
+  assert.equal((await app.send({
+    action: 'savePromotionReminder',
+    dados: { titulo: 'Oferta do dia', data: '2026-02-30' }
+  })).success, false);
+  const promotion = await app.send({
+    action: 'savePromotionReminder',
+    dados: { titulo: 'Oferta do dia', data: CrmReminders.dateKey(hoje), observacao: 'Avisar clientes' }
+  });
+  assert.equal(promotion.success, true);
+  assert.equal(app.notifications.length, 2);
+  assert.match(app.notifications[1].title, /Oferta do dia/);
+  assert.match(app.notifications[1].message, /Avisar clientes/);
+
+  await app.triggerAlarm('crm-notification-check');
+  assert.equal(app.notifications.length, 2);
+  assert.equal((await app.send({ action: 'getData' })).promotionReminders.length, 1);
+
+  assert.equal((await app.send({
+    action: 'deletePromotionReminder',
+    dados: { id: promotion.promotion.id }
+  })).promotionReminders.length, 0);
+  await app.send({ action: 'clearCrmData' });
+  assert.equal(app.storage.promotionReminders, undefined);
+  assert.equal(app.storage.notificationHistory, undefined);
 });
 
 test('salva a posição do painel e aplica o layout quando o navegador suporta', async () => {

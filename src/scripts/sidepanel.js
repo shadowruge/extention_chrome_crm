@@ -1,4 +1,4 @@
-let data = { clientData: {}, quickReplies: [], attendanceHistory: [], calendarNotes: {}, clientReminders: {} };
+let data = { clientData: {}, quickReplies: [], attendanceHistory: [], calendarNotes: {}, clientReminders: {}, promotionReminders: [] };
 let editingReplyId = null;
 let hasPrivacyConsent = false;
 let panelSide = 'right';
@@ -7,6 +7,7 @@ let calendarMonth = new Date().getMonth();
 let selectedDateKey = CrmCalendar.dateKey(new Date());
 let editingNoteId = null;
 let editingReminderId = null;
+let editingBirthdayId = null;
 let activeClientId = null;
 const PRIVACY_CONSENT_VERSION = '1';
 
@@ -46,9 +47,11 @@ async function refreshData() {
     quickReplies: Array.isArray(stored.quickReplies) ? stored.quickReplies : [],
     attendanceHistory: Array.isArray(stored.attendanceHistory) ? stored.attendanceHistory : [],
     calendarNotes: stored.calendarNotes && typeof stored.calendarNotes === 'object' ? stored.calendarNotes : {},
-    clientReminders: CrmReminders.normalize(stored.clientReminders)
+    clientReminders: CrmReminders.normalize(stored.clientReminders),
+    promotionReminders: CrmReminders.normalizePromotions(stored.promotionReminders)
   };
   renderClients();
+  renderPromotions();
   renderReplies();
   renderStats();
   renderCalendar();
@@ -126,7 +129,7 @@ function renderClients() {
     deleteButton.setAttribute('aria-label', `Excluir ${name}`);
     deleteButton.textContent = 'Excluir';
     actions.append(openChatButton, deleteButton);
-    article.append(details, actions, buildReminderRow(client));
+    article.append(details, actions, buildBirthdayRow(client), buildReminderRow(client));
     return article;
   });
   clientesList.replaceChildren(...clientElements);
@@ -192,7 +195,43 @@ function renderClients() {
       if (!response?.success) showPanelNotice(response?.error || 'Nao foi possivel excluir o cliente.');
       if (editingReminderId === button.dataset.id) editingReminderId = null;
       if (activeClientId === button.dataset.id) activeClientId = null;
+      if (editingBirthdayId === button.dataset.id) editingBirthdayId = null;
       await refreshData();
+    });
+  });
+
+  clientesList.querySelectorAll('.client-birthday-edit').forEach(button => {
+    button.addEventListener('click', () => {
+      editingBirthdayId = button.dataset.id;
+      renderClients();
+      clientesList.querySelector('.birthday-date')?.focus();
+    });
+  });
+
+  clientesList.querySelectorAll('.birthday-cancel').forEach(button => {
+    button.addEventListener('click', () => {
+      editingBirthdayId = null;
+      renderClients();
+    });
+  });
+
+  clientesList.querySelectorAll('.birthday-save').forEach(button => {
+    button.addEventListener('click', async () => {
+      const article = button.closest('.crm-client-item');
+      const clientId = article?.dataset.id;
+      const dateInput = article?.querySelector('.birthday-date');
+      if (!clientId || !dateInput) return;
+      const response = await send('saveClientBirthday', {
+        clientId,
+        aniversario: dateInput.value
+      });
+      if (!response?.success) {
+        showPanelNotice(response?.error || 'Nao foi possivel salvar o aniversário.');
+        return;
+      }
+      editingBirthdayId = null;
+      await refreshData();
+      showPanelNotice(dateInput.value ? 'Aniversário salvo.' : 'Aniversário removido.');
     });
   });
 
@@ -368,6 +407,101 @@ function buildReminderRow(client) {
   line.append(info, actions);
   row.append(line);
   return row;
+}
+
+function formatBirthday(birthday) {
+  if (!CrmReminders.isValidDateKey(birthday)) return '';
+  const [, month, day] = birthday.split('-');
+  return `${day}/${month}`;
+}
+
+function buildBirthdayRow(client) {
+  const clientId = String(client.id || '');
+  const row = document.createElement('div');
+  row.className = 'client-birthday';
+
+  if (editingBirthdayId === clientId) {
+    const dateInput = document.createElement('input');
+    dateInput.type = 'date';
+    dateInput.className = 'birthday-date';
+    dateInput.value = client.aniversario || '';
+    dateInput.setAttribute('aria-label', `Aniversário de ${client.nome}`);
+    const actions = document.createElement('div');
+    actions.className = 'item-actions';
+    for (const [className, label] of [['birthday-save', 'Salvar'], ['birthday-cancel', 'Cancelar']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = className;
+      button.dataset.id = clientId;
+      button.textContent = label;
+      actions.append(button);
+    }
+    row.classList.add('editing');
+    row.append(dateInput, actions);
+    return row;
+  }
+
+  const label = document.createElement('span');
+  label.className = 'client-birthday-label';
+  label.textContent = client.aniversario
+    ? `🎂 Aniversário: ${formatBirthday(client.aniversario)}`
+    : 'Sem aniversário cadastrado';
+  const editButton = document.createElement('button');
+  editButton.type = 'button';
+  editButton.className = 'client-birthday-edit';
+  editButton.dataset.id = clientId;
+  editButton.textContent = client.aniversario ? 'Editar' : 'Adicionar aniversário';
+  row.append(label, editButton);
+  return row;
+}
+
+function renderPromotions() {
+  const list = document.getElementById('promotionsList');
+  const promotions = [...data.promotionReminders].sort((a, b) => a.data.localeCompare(b.data));
+  if (!promotions.length) {
+    list.className = 'list-empty';
+    const emptyMessage = document.createElement('p');
+    emptyMessage.textContent = 'Nenhuma promoção agendada';
+    list.replaceChildren(emptyMessage);
+    return;
+  }
+
+  list.className = 'list-items promotion-items';
+  const elements = promotions.map(promotion => {
+    const item = document.createElement('article');
+    item.className = 'promotion-reminder';
+    const title = document.createElement('strong');
+    title.textContent = promotion.titulo;
+    const date = document.createElement('span');
+    date.className = 'promotion-date';
+    date.textContent = CrmReminders.format({ data: promotion.data });
+    item.append(title, date);
+    if (promotion.observacao) {
+      const note = document.createElement('p');
+      note.textContent = promotion.observacao;
+      item.append(note);
+    }
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'promotion-delete';
+    remove.dataset.id = promotion.id;
+    remove.textContent = 'Excluir';
+    item.append(remove);
+    return item;
+  });
+  list.replaceChildren(...elements);
+
+  list.querySelectorAll('.promotion-delete').forEach(button => {
+    button.addEventListener('click', async () => {
+      const response = await send('deletePromotionReminder', { id: button.dataset.id });
+      if (!response?.success) {
+        showPanelNotice(response?.error || 'Nao foi possivel excluir o lembrete.');
+        return;
+      }
+      await refreshData();
+      showPanelNotice('Lembrete de promoção excluído.');
+    });
+  });
 }
 
 function renderReplies() {
@@ -666,7 +800,8 @@ document.getElementById('exportDataBtn').addEventListener('click', () => {
     quickReplies: data.quickReplies,
     attendanceHistory: data.attendanceHistory,
     calendarNotes: data.calendarNotes,
-    clientReminders: data.clientReminders
+    clientReminders: data.clientReminders,
+    promotionReminders: data.promotionReminders
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -679,7 +814,7 @@ document.getElementById('exportDataBtn').addEventListener('click', () => {
 });
 
 document.getElementById('deleteDataBtn').addEventListener('click', async () => {
-  const confirmed = window.confirm('Isso apagará clientes, respostas, anotações, retornos e indicadores deste perfil do navegador, além de revogar o consentimento. Deseja continuar?');
+  const confirmed = window.confirm('Isso apagará clientes, respostas, anotações, retornos, promoções e indicadores deste perfil do navegador, além de revogar o consentimento. Deseja continuar?');
   if (!confirmed) return;
   const response = await chrome.runtime.sendMessage({ action: 'clearCrmData' });
   if (!response?.success) {
@@ -687,13 +822,15 @@ document.getElementById('deleteDataBtn').addEventListener('click', async () => {
     return;
   }
   hasPrivacyConsent = false;
-  data = { clientData: {}, quickReplies: [], attendanceHistory: [], calendarNotes: {}, clientReminders: {} };
+  data = { clientData: {}, quickReplies: [], attendanceHistory: [], calendarNotes: {}, clientReminders: {}, promotionReminders: [] };
   editingNoteId = null;
   editingReminderId = null;
+  editingBirthdayId = null;
   activeClientId = null;
   document.getElementById('calendarNoteText').value = '';
   document.getElementById('calendarSaveNoteBtn').textContent = 'Salvar anotação';
   renderCalendar();
+  renderPromotions();
   document.getElementById('privacyConsent').hidden = false;
 });
 
@@ -738,6 +875,26 @@ document.getElementById('calendarSaveNoteBtn').addEventListener('click', async (
   document.getElementById('calendarSaveNoteBtn').textContent = 'Salvar anotação';
   await refreshData();
   showPanelNotice('Anotação salva.');
+});
+
+document.getElementById('savePromotionBtn').addEventListener('click', async () => {
+  const titleInput = document.getElementById('promotionTitle');
+  const dateInput = document.getElementById('promotionDate');
+  const noteInput = document.getElementById('promotionNote');
+  const response = await send('savePromotionReminder', {
+    titulo: titleInput.value,
+    data: dateInput.value,
+    observacao: noteInput.value
+  });
+  if (!response?.success) {
+    showPanelNotice(response?.error || 'Nao foi possivel salvar a promoção.');
+    return;
+  }
+  titleInput.value = '';
+  dateInput.value = '';
+  noteInput.value = '';
+  await refreshData();
+  showPanelNotice('Lembrete de promoção salvo.');
 });
 
 document.getElementById('positionBtn').addEventListener('click', async () => {
@@ -807,7 +964,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     updatePanelSideButton();
   }
   if (hasPrivacyConsent && (
-    changes.clientData || changes.quickReplies || changes.attendanceHistory || changes.calendarNotes || changes.clientReminders
+    changes.clientData || changes.quickReplies || changes.attendanceHistory || changes.calendarNotes || changes.clientReminders || changes.promotionReminders
   )) {
     refreshData();
   }

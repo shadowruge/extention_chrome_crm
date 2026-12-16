@@ -10,10 +10,12 @@ Esta extensão é independente e não é afiliada, patrocinada ou aprovada pela 
 Quando você usa o CRM, a extensão armazena neste perfil do navegador:
 
 - nomes e telefones de clientes cadastrados;
+- datas de aniversário informadas para os clientes;
 - etiquetas atribuídas aos clientes;
 - respostas rápidas salvas;
 - anotações que você escrever no calendário, com a data escolhida;
 - retornos agendados por cliente, com data, hora opcional e observação;
+- lembretes de promoções, com título, data e observação;
 - contadores de atendimentos por cliente; e
 - registros diários de conversas abertas pelo CRM.
 
@@ -31,13 +33,13 @@ Ao inserir uma resposta rápida, a extensão lê localmente o texto atual do cam
 
 ## Permissões
 
-A extensão usa o armazenamento local do navegador e acessa o domínio `https://web.whatsapp.com/` para oferecer respostas rápidas e abrir conversas iniciadas por você. A interface lateral é fornecida pelas APIs de extensão do navegador.
+A extensão usa o armazenamento local, alarmes e notificações do navegador para persistir dados e exibir avisos locais de aniversário e de promoções. Também acessa o domínio `https://web.whatsapp.com/` para oferecer respostas rápidas e abrir conversas iniciadas por você. As notificações não enviam mensagens aos clientes. A interface lateral é fornecida pelas APIs de extensão do navegador.
 
 ## Retenção e controle
 
 Os dados permanecem no perfil local até você apagá-los, remover os dados da extensão ou desinstalá-la. Na seção **Privacidade**, você pode:
 
-- exportar uma cópia JSON dos dados do CRM, incluindo as anotações do calendário e os retornos agendados; e
+- exportar uma cópia JSON dos dados do CRM, incluindo anotações, retornos, aniversários e promoções; e
 - apagar os dados do CRM e revogar o consentimento.
 
 A exportação contém dados pessoais; guarde o arquivo com segurança.

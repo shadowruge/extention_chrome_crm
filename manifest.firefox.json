@@ -4,7 +4,9 @@
   "description": "Extensão independente para organizar atendimentos no WhatsApp Web",
   "version": "1.0.3",
   "permissions": [
-    "storage"
+    "storage",
+    "alarms",
+    "notifications"
   ],
   "commands": {
     "open_side_panel": {

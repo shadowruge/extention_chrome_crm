@@ -11,7 +11,7 @@ O projeto é uma extensão independente para Google Chrome e Firefox que oferece
 Criar uma camada complementar para organizar contatos e atendimentos, facilitar respostas e, futuramente, apoiar vendas, acompanhamento de clientes e análise de produtividade. A extensão não substitui o WhatsApp e não deve ser apresentada como integração oficial da Meta.
 
 3. FUNCIONALIDADES
-• Implementadas: cadastro e exclusão local de clientes, telefone, alteração de etiquetas, respostas rápidas, calendário de anotações, alternância de posição da barra lateral no Chrome, abertura de conversa pelo telefone, métricas de atendimento, exportação/exclusão de dados e doação Pix opcional.
+• Implementadas: cadastro e exclusão local de clientes, telefone, alteração de etiquetas, respostas rápidas com a variável {nome}, lembretes de retorno por cliente, calendário de anotações, alternância de posição da barra lateral no Chrome, abertura de conversa pelo telefone, métricas de atendimento, exportação/exclusão de dados e doação Pix opcional.
 • Privacidade: aviso com consentimento explícito antes de carregar dados do CRM; os dados ficam no perfil local do Chrome.
 • Licença do código: MIT. A página de privacidade local ainda precisa ser publicada em uma URL pública antes da Chrome Web Store.
 • Ainda não implementadas: sincronização entre dispositivos, equipe, Kanban, IA e relatórios avançados.

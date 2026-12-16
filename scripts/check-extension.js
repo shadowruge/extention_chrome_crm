@@ -64,6 +64,7 @@ const requiredFiles = [
   'src/scripts/background.js',
   'src/scripts/calendar.js',
   'src/scripts/reminders.js',
+  'src/scripts/variables.js',
   'src/scripts/panel.js',
   'src/scripts/panel-firefox.js',
   ...firefoxManifest.background.scripts,

@@ -7,6 +7,7 @@ let calendarMonth = new Date().getMonth();
 let selectedDateKey = CrmCalendar.dateKey(new Date());
 let editingNoteId = null;
 let editingReminderId = null;
+let activeClientId = null;
 const PRIVACY_CONSENT_VERSION = '1';
 
 function showPanelNotice(message) {
@@ -103,6 +104,14 @@ function renderClients() {
     phone.textContent = client.telefone || 'Telefone nao informado';
     details.append(openButton, tagSelect, phone);
 
+    if (id === activeClientId) {
+      article.classList.add('selected');
+      const focusBadge = document.createElement('span');
+      focusBadge.className = 'client-focus-badge';
+      focusBadge.textContent = 'Em foco para {nome}';
+      details.append(focusBadge);
+    }
+
     const actions = document.createElement('div');
     actions.className = 'client-actions';
     const openChatButton = document.createElement('button');
@@ -125,6 +134,8 @@ function renderClients() {
   const openClient = async button => {
     const client = data.clientData[button.dataset.id];
     if (!client) return;
+    activeClientId = String(client.id || '');
+    renderClients();
     const phone = String(client.telefone || '').replace(/\D/g, '');
     if (!phone) {
       showPanelNotice('Cadastre o telefone para abrir a conversa.');
@@ -180,6 +191,7 @@ function renderClients() {
       const response = await send('deleteClient', { id: button.dataset.id });
       if (!response?.success) showPanelNotice(response?.error || 'Nao foi possivel excluir o cliente.');
       if (editingReminderId === button.dataset.id) editingReminderId = null;
+      if (activeClientId === button.dataset.id) activeClientId = null;
       await refreshData();
     });
   });
@@ -398,9 +410,11 @@ function renderReplies() {
     button.addEventListener('click', async () => {
       const reply = data.quickReplies.find(item => item.id === button.dataset.id);
       if (!reply) return;
+      const client = activeClientId ? data.clientData[activeClientId] : undefined;
+      const texto = CrmVariables.applyName(reply.mensagem, client?.nome);
       const response = await chrome.runtime.sendMessage({
         action: 'sendQuickReply',
-        mensagem: reply.mensagem
+        mensagem: texto
       });
       showPanelNotice(response?.error || (response?.success ? 'Resposta enviada ao campo do WhatsApp.' : 'Nao foi possivel usar a resposta.'));
     });
@@ -676,6 +690,7 @@ document.getElementById('deleteDataBtn').addEventListener('click', async () => {
   data = { clientData: {}, quickReplies: [], attendanceHistory: [], calendarNotes: {}, clientReminders: {} };
   editingNoteId = null;
   editingReminderId = null;
+  activeClientId = null;
   document.getElementById('calendarNoteText').value = '';
   document.getElementById('calendarSaveNoteBtn').textContent = 'Salvar anotação';
   renderCalendar();

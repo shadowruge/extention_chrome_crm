@@ -43,6 +43,8 @@ extention_chrome_crm/
 - Biblioteca de mensagens-modelo
 - Salvar, editar, excluir e usar respostas
 - Inserir respostas no campo de mensagem do WhatsApp Web
+- Variável `{nome}` no texto: ao usar a resposta, é substituída pelo nome do cliente em foco
+- Sem cliente em foco, `{nome}` permanece no texto para edição manual
 
 ### 3. Calendário de Anotações
 - Anotações por data no painel lateral, com criação, edição e exclusão
@@ -82,6 +84,7 @@ Para testar no Firefox, abra `about:debugging#/runtime/this-firefox`, clique em 
 ### 6. Integração com WhatsApp Web
 - Abre uma conversa existente pelo telefone cadastrado no CRM
 - Insere respostas rápidas no campo de mensagem para revisão e envio manual
+- O cliente aberto pelo CRM fica em foco e é usado para preencher `{nome}` nas respostas rápidas
 
 ## 📋 Próximos Passos / Fase 2
 
